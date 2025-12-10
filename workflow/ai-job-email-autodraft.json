@@ -1,0 +1,242 @@
+{
+  "name": "Gmail_Automation_01",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "f37ea349-1dcd-4256-8263-fdb5f36385a0",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "etZH8zF7HwRVygwa",
+          "name": "GoogleAuth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "c6d48b37-2d33-486e-8ad5-f0c05fdadbdd",
+              "leftValue": "={{$json[\"snippet\"]}}",
+              "rightValue": "interview",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "cc65557b-4d3c-4c37-9472-ff09cf06fdb2",
+              "leftValue": "={{$json[\"snippet\"]}}",
+              "rightValue": "job",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "2362f5c4-907f-4114-bb1d-63a6a197c967",
+              "leftValue": "={{$json[\"snippet\"]}}",
+              "rightValue": "application",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "bd4f9e92-6013-478d-a008-bdb4d86a37d6",
+              "leftValue": "={{$json[\"snippet\"]}}",
+              "rightValue": "offer",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "3a3d0242-70db-4147-a877-175e354dd1ea",
+              "leftValue": "`{{$json[\"from\"]",
+              "rightValue": "hr@",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "303141cf-a78e-4546-b9bf-8439a3b9942e",
+              "leftValue": "`{{$json[\"from\"]",
+              "rightValue": "careers@",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        208,
+        0
+      ],
+      "id": "772c9e4d-c06f-4b29-885f-1b49d45999b5",
+      "name": "IF"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get incoming items (usually 1 email at a time)\nconst items = $input.all();\n\n// Persistent storage for this workflow (global across executions)\nconst data = $getWorkflowStaticData('global');\n\nconst now = new Date();\nconst today = now.toISOString().slice(0, 10); // YYYY-MM-DD format\n\n// Reset counter if it's a new day\nif (!data.date || data.date !== today) {\n  data.date = today;\n  data.count = 0;\n}\n\n// If limit already reached, STOP the workflow\nif (data.count >= 3) {\n  // Returning [] stops the workflow here – no Gemini, no drafts\n  return [];\n}\n\n// Increase usage count by number of items (usually 1)\ndata.count += items.length;\n\n// Allow items to continue to the next node\nreturn items;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        -96
+      ],
+      "id": "44d28b50-016d-414f-b1ef-18127469487a",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1/models/gemini-2.5-flash:generateContent?key=AIzaSyCTSAmkpLoEzKoYxOscexLi6YNinJX3BTg",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={\n  \"Content-Type\": \"application/json\"\n}\n",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "JSON (application/json)",
+        "body": "={   \"contents\": [     {       \"parts\": [         {           \"text\": \"You are a professional job application email assistant. Write a polite, confident, concise reply to this email.\\n\\nEmail content:\\n{{$json.snippet}}\\n\\nRules:\\n- Be professional\\n- Do not hallucinate missing details\\n- If interview date/time is missing, ask for it\\n- Keep the reply under 120 words\"         }       ]     }   ] }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        624,
+        -96
+      ],
+      "id": "46ec51be-8ac8-47e1-b78f-a6574b0525cd",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "=AI Reply Draft – {{$json.snippet}}",
+        "message": "={{$node[\"HTTP Request\"].json[\"candidates\"][0][\"content\"][\"parts\"][0][\"text\"]}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        832,
+        -96
+      ],
+      "id": "dd1a5233-2361-456d-adc2-98cc169c393e",
+      "name": "Create a draft",
+      "webhookId": "7e7c9e7b-f0d2-4228-a9e2-4214cc946868",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "etZH8zF7HwRVygwa",
+          "name": "GoogleAuth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://generativelanguage.googleapis.com/v1/models?key=AIzaSyCTSAmkpLoEzKoYxOscexLi6YNinJX3BTg",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "{\n  \"Content-Type\": \"application/json\"\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        16,
+        224
+      ],
+      "id": "afed8687-cff4-44dc-b9e9-89315f2b2345",
+      "name": "ListModels"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "IF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Create a draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "ea6a4d3e-8dc2-4c38-9982-b1033726b6d8",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "7a638ba7a911d4a3c62657db58501a98fb94e97629ab928d95d695ef3af4962b"
+  },
+  "id": "Q1C82NouqFbMGWVJ",
+  "tags": []
+}
